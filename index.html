@@ -1,0 +1,1130 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Paper Crush — рисованный синтезатор</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Neucha&family=Underdog&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #fbf3e4;
+        --ink: #2b2433;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --paper: #2b2230;
+          --ink: #fbf3e4;
+        }
+      }
+      :root[data-theme="dark"] {
+        --paper: #2b2230;
+        --ink: #fbf3e4;
+      }
+      html {
+        scroll-padding-top: env(safe-area-inset-top, 0px);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--paper)
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .4 0 0 0 0 .3 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+        color: var(--ink);
+        font-family: Neucha, "Comic Sans MS", cursive;
+        font-size: 20px;
+      }
+      .wrap {
+        position: relative;
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 18px 16px 70px;
+        overflow: hidden;
+      }
+      .wrap > *:not(.deco) {
+        position: relative;
+        z-index: 1;
+      }
+      h1 {
+        font:
+          400 clamp(58px, 15vw, 120px)/1 Underdog,
+          "Comic Sans MS",
+          cursive;
+        text-align: center;
+        margin: 6px 0 0;
+        filter: url(#crayon);
+      }
+      h1 span {
+        display: inline-block;
+      }
+      .sub {
+        text-align: center;
+        font-size: 24px;
+        margin: 2px 0 20px;
+      }
+      h2 {
+        font:
+          400 30px Underdog,
+          "Comic Sans MS",
+          cursive;
+        text-align: center;
+        margin: 34px 0 14px;
+        text-decoration: underline wavy #f7679f 3px;
+        text-underline-offset: 7px;
+      }
+      .hint {
+        text-align: center;
+        margin: 14px auto 0;
+        max-width: 520px;
+      }
+      /* shapes */
+      svg.d {
+        width: 100%;
+        display: block;
+        overflow: visible;
+        filter: url(#crayon);
+      }
+      .f {
+        fill: #fff;
+        stroke: var(--c);
+        stroke-width: 5;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+        transition: fill 0.3s;
+      }
+      .s {
+        fill: none;
+        stroke: var(--c);
+        stroke-width: 5;
+        stroke-linecap: round;
+      }
+      .k {
+        fill: #f9d423 !important;
+      }
+      .on .f {
+        fill: var(--c);
+      }
+      .cut {
+        filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff)
+          drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff)
+          drop-shadow(2px 7px 5px rgba(0, 0, 0, 0.28));
+      }
+      /* music box */
+      .box {
+        position: relative;
+        width: min(100%, 440px);
+        margin: 0 auto;
+        aspect-ratio: 400/380;
+      }
+      .box svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      .fl {
+        filter: url(#crayon);
+      }
+      .sh {
+        filter: url(#crayon) drop-shadow(0 8px 6px rgba(0, 0, 0, 0.2));
+      }
+      .rb {
+        opacity: 0;
+        transition: opacity 0.7s;
+      }
+      .box.rbow .rb {
+        opacity: 0.95;
+      }
+      /* pads */
+      .pads {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 22px 14px;
+        max-width: 720px;
+        margin: 26px auto 0;
+      }
+      .pad {
+        background: none;
+        border: 0;
+        padding: 0;
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        text-align: center;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+      .pad:nth-child(3n + 1) {
+        transform: rotate(-4deg);
+      }
+      .pad:nth-child(3n + 2) {
+        transform: rotate(3deg) translateY(10px);
+      }
+      .pad:nth-child(3n) {
+        transform: rotate(-2deg) translateY(-6px);
+      }
+      .sv {
+        display: block;
+        width: 88%;
+        margin: 0 auto;
+      }
+      .pad.on .sv {
+        animation: wig 1.3s ease-in-out infinite;
+      }
+      @keyframes wig {
+        50% {
+          transform: rotate(5deg) scale(1.07);
+        }
+      }
+      .pad b {
+        display: inline-block;
+        font:
+          400 22px Underdog,
+          cursive;
+        margin-top: 6px;
+        text-decoration: underline wavy var(--c) 2px;
+        text-underline-offset: 4px;
+      }
+      .pad:focus-visible,
+      .tagb:focus-visible,
+      .fxb:focus-visible,
+      .knob:focus-visible {
+        outline: 3px dashed #b58ce8;
+        outline-offset: 6px;
+      }
+      /* controls */
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        justify-content: center;
+        align-items: flex-end;
+      }
+      .knob {
+        width: 112px;
+        text-align: center;
+        cursor: ns-resize;
+        touch-action: none;
+        user-select: none;
+      }
+      .knob .f {
+        fill: var(--c);
+      }
+      .rot {
+        transform-box: view-box;
+        transform-origin: 50px 50px;
+      }
+      .knob span {
+        display: block;
+        margin-top: 4px;
+      }
+      .tagb {
+        border: 0;
+        color: #2b2433;
+        background: #fff;
+        font:
+          400 20px Underdog,
+          cursive;
+        padding: 10px 16px;
+        cursor: pointer;
+        border-radius: 14px 6px 16px 8px/8px 16px 6px 14px;
+        box-shadow:
+          0 0 0 3px #fff,
+          2px 7px 8px rgba(0, 0, 0, 0.28);
+        transition:
+          transform 0.15s,
+          background 0.2s;
+      }
+      .tagb:nth-child(odd) {
+        transform: rotate(-2deg);
+      }
+      .tagb:nth-child(even) {
+        transform: rotate(2deg);
+      }
+      .tagb.on {
+        background: var(--c);
+        transform: rotate(0) scale(1.06);
+      }
+      .fxb {
+        background: none;
+        border: 0;
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        width: 112px;
+        text-align: center;
+      }
+      .fxb small {
+        display: block;
+        font-size: 14px;
+        opacity: 0.7;
+        line-height: 1.1;
+      }
+      .fxb .ic {
+        display: block;
+        width: 62px;
+        margin: 0 auto 4px;
+        transition: transform 0.2s;
+      }
+      .fxb.on .ic {
+        transform: rotate(-8deg) scale(1.12);
+      }
+      .glit {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 5;
+        display: none;
+      }
+      .glit.show {
+        display: block;
+      }
+      .glit i {
+        position: absolute;
+        clip-path: polygon(
+          50% 0,
+          61% 35%,
+          98% 35%,
+          68% 57%,
+          79% 91%,
+          50% 70%,
+          21% 91%,
+          32% 57%,
+          2% 35%,
+          39% 35%
+        );
+        background: linear-gradient(135deg, #3a3a44, #d8d8e4 50%, #4a4a58);
+        animation: tw 2.4s ease-in-out infinite;
+      }
+      .glit i.r {
+        border-radius: 50%;
+        clip-path: none;
+      }
+      .glit i.h {
+        background: linear-gradient(135deg, #6ab, #c8f, #fc8);
+      }
+      @keyframes tw {
+        50% {
+          opacity: 0.25;
+          transform: scale(0.7) rotate(25deg);
+        }
+      }
+      .deco {
+        position: absolute;
+        z-index: 0;
+        pointer-events: none;
+        opacity: 0.95;
+      }
+      @media (max-width: 700px) {
+        .deco {
+          width: 62px !important;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pad.on .sv,
+        .glit i {
+          animation: none;
+        }
+        .xx {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <filter id="crayon" x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency=".035"
+            numOctaves="2"
+            seed="4"
+            result="w"
+          />
+          <feDisplacementMap in="SourceGraphic" in2="w" scale="5" result="d" />
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency=".8"
+            numOctaves="2"
+            seed="9"
+            result="g"
+          />
+          <feColorMatrix
+            in="g"
+            type="matrix"
+            values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 0 0 0 -.6"
+            result="m"
+          />
+          <feComposite in="d" in2="m" operator="in" />
+        </filter>
+      </defs>
+    </svg>
+    <div class="glit" id="glit" aria-hidden="true"></div>
+    <div class="wrap" id="wrap">
+      <h1 id="ttl" aria-label="Paper Crush"></h1>
+      <p class="sub">маленькая мечтательная шкатулка для звука</p>
+      <div class="box" id="box">
+        <svg class="rb fl" viewBox="0 0 400 380" id="RB"></svg>
+        <svg class="sh" viewBox="0 0 400 380" id="L1"></svg>
+        <svg viewBox="0 0 400 380" id="L2"></svg>
+        <svg class="fl" viewBox="0 0 400 380" id="L3"></svg>
+      </div>
+      <p class="hint">
+        Нажми на рисунок: он зазвучит, а шкатулка закружится. Нажми ещё раз:
+        замолчит. Можно включить сразу много.
+      </p>
+      <div class="pads" id="pads"></div>
+      <div class="row" style="margin-top: 34px">
+        <div id="knobs" class="row"></div>
+        <button class="tagb" id="erase" style="--c: #ffc2da">
+          стереть всё
+        </button>
+      </div>
+      <h2>Тембр</h2>
+      <div class="row" id="timbres"></div>
+      <h2>Стикеры-эффекты</h2>
+      <div class="row" id="fxs"></div>
+    </div>
+    <script>
+      (function () {
+        function $(s) {
+          return document.querySelector(s);
+        }
+        var SH = {
+          heart:
+            '<path class="f" d="M50 86C14 58 6 30 26 20c11-5 22 2 24 14 2-12 13-19 24-14 20 10 12 38-24 66z"/>',
+          star: '<path class="f" d="M50 8l12 29 31 3-24 20 8 31-27-17-28 16 9-30-23-21 31-2z"/>',
+          sun: '<circle class="f" cx="50" cy="50" r="19"/><path class="s" d="M50 6v14M50 80v14M6 50h14M80 50h14M19 19l10 10M71 71l10 10M81 19L71 29M29 71L19 81"/>',
+          flower:
+            '<circle class="f" cx="50" cy="24" r="15"/><circle class="f" cx="76" cy="43" r="15"/><circle class="f" cx="66" cy="74" r="15"/><circle class="f" cx="34" cy="74" r="15"/><circle class="f" cx="24" cy="43" r="15"/><circle class="f k" cx="50" cy="52" r="11"/>',
+          cherry:
+            '<path class="s" style="stroke:#4FA64B" d="M54 10C44 18 34 40 28 62M54 10c8 12 12 30 12 50M54 10l16-4"/><circle class="f" cx="28" cy="74" r="16"/><circle class="f" cx="66" cy="74" r="16"/>',
+          butterfly:
+            '<path class="f" d="M50 50C30 14 6 24 14 48c4 12 22 12 36 2zM50 50C70 14 94 24 86 48c-4 12-22 12-36 2z"/><path class="f" d="M48 52C30 60 20 86 38 86c10 0 12-20 10-34zM52 52c18 8 28 34 10 34-10 0-12-20-10-34z"/><path class="s" style="stroke:#2b2433" d="M50 28v46M46 28C40 16 36 12 32 8M54 28C60 16 64 12 68 8"/>',
+          rainbow:
+            '<path class="f" style="--c:#E8453C" d="M6 84A44 44 0 0 1 94 84H80A30 30 0 0 0 20 84z"/><path class="f" style="--c:#F9D423" d="M20 84A30 30 0 0 1 80 84H68A18 18 0 0 0 32 84z"/><path class="f" style="--c:#2F4FE0" d="M32 84A18 18 0 0 1 68 84H58A8 8 0 0 0 42 84z"/>',
+          cloud:
+            '<path class="f" d="M26 78C6 78 4 50 26 48 26 26 58 20 68 40 92 36 98 76 74 78z"/>',
+          spark:
+            '<path class="f" d="M50 6c4 32 12 40 44 44-32 4-40 12-44 44-4-32-12-40-44-44 32-4 40-12 44-44z"/>',
+          bubble:
+            '<circle class="f" cx="50" cy="54" r="36"/><path class="s" d="M28 46c3-10 10-15 18-16"/>',
+          letter:
+            '<path class="f" d="M8 22h84v58H8z"/><path class="s" d="M8 22l42 34 42-34"/>',
+          tape: '<path class="f" d="M6 24h88v54H6z"/><circle class="s" cx="32" cy="48" r="9"/><circle class="s" cx="68" cy="48" r="9"/><path class="s" d="M26 68h48"/>',
+          bow: '<path class="f" d="M50 50L10 24v52zM50 50l40-26v52z"/><circle class="f" cx="50" cy="50" r="10"/>',
+        };
+        function svg(k, cls) {
+          return (
+            '<svg class="d ' +
+            (cls || "") +
+            '" viewBox="0 0 100 100">' +
+            SH[k] +
+            "</svg>"
+          );
+        }
+        var PADS = [
+          ["heart", 261.63, "до", "#F7679F"],
+          ["star", 293.66, "ре", "#F2B705"],
+          ["sun", 329.63, "ми", "#F58A2A"],
+          ["flower", 392, "соль", "#B58CE8"],
+          ["cherry", 440, "ля", "#E8453C"],
+          ["butterfly", 523.25, "до²", "#2F4FE0"],
+          ["rainbow", 587.33, "ре²", "#E8453C"],
+          ["cloud", 659.25, "ми²", "#4F9BE8"],
+        ];
+        var KEYS = "asdfghjk";
+        var TB = {
+          box: {
+            n: "Music Box",
+            c: "#FFC2DA",
+            w: "sine",
+            p: [
+              [1, 1],
+              [2.76, 0.35],
+              [5.4, 0.12],
+            ],
+            a: 0.05,
+            d: 0.5,
+            r: 5.5,
+          },
+          piano: {
+            n: "Baby Piano",
+            c: "#FFE680",
+            w: "triangle",
+            p: [
+              [1, 1],
+              [2, 0.3],
+              [3, 0.1],
+            ],
+            a: 0.04,
+            d: 0.12,
+            r: 0.5,
+          },
+          star: {
+            n: "Stardust",
+            c: "#CDB8F5",
+            w: "sine",
+            p: [
+              [2, 0.7],
+              [3.01, 0.5],
+              [4.98, 0.3],
+            ],
+            a: 0.1,
+            d: 0.65,
+            r: 7,
+          },
+          dream: {
+            n: "Sweet Dreams",
+            c: "#A8E6D8",
+            w: "sawtooth",
+            p: [
+              [1, 0.5],
+              [1.006, 0.5],
+              [0.5, 0.4],
+            ],
+            a: 0.7,
+            d: 0.2,
+            r: 0.3,
+            k: 0.45,
+          },
+        };
+        var FX = [
+          ["glitter", "spark", "блёстки", "#2F4FE0", "мерцающее эхо"],
+          ["gum", "bubble", "жвачка", "#F7679F", "звук плавает"],
+          ["fluffy", "cloud", "облачко", "#4F9BE8", "глухо и мягко"],
+          ["letter", "letter", "письмо", "#E8453C", "пульс и эхо"],
+          ["memory", "tape", "плёнка", "#4FA64B", "старая кассета"],
+          ["ribbon", "bow", "бантик", "#B58CE8", "звук раздваивается"],
+          ["rainbow", "rainbow", "радуга", "#E8453C", "сыплет искры"],
+        ];
+        var S = { t: "box", fx: {}, vol: 0.65, tone: 0.75 },
+          V = {};
+        var ctx, pre, lp, vol, ana, dly, fb, dw, rg;
+
+        // title
+        var cs = [
+          "#F7679F",
+          "#2F4FE0",
+          "#F2B705",
+          "#4F9BE8",
+          "#E8453C",
+          "",
+          "#B58CE8",
+          "#4FA64B",
+          "#F58A2A",
+          "#E8453C",
+          "#F7679F",
+        ];
+        "Paper Crush".split("").forEach(function (ch, i) {
+          var s = document.createElement("span");
+          s.textContent = ch === " " ? "\u00a0" : ch;
+          s.style.cssText =
+            "color:" +
+            cs[i] +
+            ";transform:rotate(" +
+            (Math.sin(i * 2.3) * 8).toFixed(1) +
+            "deg) translateY(" +
+            (Math.cos(i * 1.7) * 6).toFixed(1) +
+            "px)";
+          $("#ttl").appendChild(s);
+        });
+
+        // decor
+        function deco(k, c, css) {
+          var d = document.createElement("div");
+          d.className = "deco on";
+          d.style.cssText = "--c:" + c + ";" + css;
+          d.innerHTML = svg(k);
+          $("#wrap").appendChild(d);
+        }
+        deco(
+          "rainbow",
+          "#E8453C",
+          "left:-8px;top:36px;width:130px;transform:rotate(-14deg)",
+        );
+        deco(
+          "sun",
+          "#F9D423",
+          "right:2px;top:20px;width:110px;transform:rotate(10deg)",
+        );
+        deco(
+          "heart",
+          "#F7679F",
+          "left:2%;top:46%;width:80px;transform:rotate(-12deg)",
+        );
+        deco(
+          "cherry",
+          "#E8453C",
+          "right:2%;top:60%;width:80px;transform:rotate(12deg)",
+        );
+        deco(
+          "butterfly",
+          "#B58CE8",
+          "left:3%;bottom:2%;width:96px;transform:rotate(-8deg)",
+        );
+        deco(
+          "star",
+          "#F2B705",
+          "right:4%;bottom:3%;width:84px;transform:rotate(14deg)",
+        );
+
+        // build UI
+        var padEls = PADS.map(function (p, i) {
+          var b = document.createElement("button");
+          b.className = "pad";
+          b.style.setProperty("--c", p[3]);
+          b.setAttribute("aria-pressed", "false");
+          b.setAttribute("aria-label", "Нота " + p[2]);
+          b.innerHTML =
+            '<span class="sv cut">' + svg(p[0]) + "</span><b>" + p[2] + "</b>";
+          b.addEventListener("click", function () {
+            tog(i);
+          });
+          $("#pads").appendChild(b);
+          return b;
+        });
+        [
+          ["vol", "sun", "громкость", "#F9D423"],
+          ["tone", "flower", "яркость", "#F7679F"],
+        ].forEach(function (k) {
+          var d = document.createElement("div");
+          d.className = "knob";
+          d.tabIndex = 0;
+          d.dataset.k = k[0];
+          d.setAttribute("role", "slider");
+          d.setAttribute("aria-label", k[2]);
+          d.setAttribute("aria-valuemin", "0");
+          d.setAttribute("aria-valuemax", "100");
+          d.style.setProperty("--c", k[3]);
+          d.innerHTML =
+            '<svg class="d cut" viewBox="0 0 100 100"><g class="rot">' +
+            SH[k[1]] +
+            '<path class="s" style="stroke:#2b2433;stroke-width:6" d="M50 50V24"/></g></svg><span>' +
+            k[2] +
+            "</span>";
+          $("#knobs").appendChild(d);
+        });
+        Object.keys(TB).forEach(function (k) {
+          var b = document.createElement("button");
+          b.className = "tagb" + (k === S.t ? " on" : "");
+          b.style.setProperty("--c", TB[k].c);
+          b.textContent = TB[k].n;
+          b.dataset.t = k;
+          b.setAttribute("aria-pressed", k === S.t);
+          $("#timbres").appendChild(b);
+        });
+        FX.forEach(function (f) {
+          var b = document.createElement("button");
+          b.className = "fxb";
+          b.style.setProperty("--c", f[3]);
+          b.dataset.f = f[0];
+          b.setAttribute("aria-pressed", "false");
+          b.innerHTML =
+            '<span class="ic cut">' +
+            svg(f[1]) +
+            "</span>" +
+            f[2] +
+            "<small>" +
+            f[4] +
+            "</small>";
+          $("#fxs").appendChild(b);
+        });
+        for (var q = 0; q < 44; q++) {
+          var e = document.createElement("i"),
+            z = 8 + Math.random() * 16;
+          e.className = (q % 5 === 0 ? "r " : "") + (q % 4 === 1 ? "h" : "");
+          e.style.cssText =
+            "left:" +
+            Math.random() * 100 +
+            "%;top:" +
+            Math.random() * 100 +
+            "%;width:" +
+            z +
+            "px;height:" +
+            z +
+            "px;animation-delay:" +
+            Math.random() * -2.4 +
+            "s";
+          $("#glit").appendChild(e);
+        }
+
+        // audio
+        var vb, vibG, pg, plg, hg, arp;
+        function init() {
+          if (ctx) {
+            if (ctx.resume) ctx.resume();
+            return;
+          }
+          var A = window.AudioContext || window.webkitAudioContext;
+          if (!A) return;
+          ctx = new A();
+          pre = ctx.createGain();
+          pg = ctx.createGain();
+          lp = ctx.createBiquadFilter();
+          lp.type = "lowpass";
+          lp.Q.value = 0.6;
+          var comp = ctx.createDynamicsCompressor();
+          vol = ctx.createGain();
+          pre.connect(pg);
+          pg.connect(lp);
+          lp.connect(comp);
+          var pl = ctx.createOscillator();
+          plg = ctx.createGain();
+          pl.frequency.value = 2.6;
+          pl.connect(plg);
+          plg.connect(pg.gain);
+          pl.start();
+          vb = ctx.createOscillator();
+          vibG = ctx.createGain();
+          vb.connect(vibG);
+          vb.start();
+          dly = ctx.createDelay(1);
+          dly.delayTime.value = 0.25;
+          fb = ctx.createGain();
+          dw = ctx.createGain();
+          lp.connect(dly);
+          dly.connect(fb);
+          fb.connect(dly);
+          dly.connect(dw);
+          dw.connect(comp);
+          var n = ctx.sampleRate * 2.6,
+            bf = ctx.createBuffer(2, n, ctx.sampleRate);
+          for (var c = 0; c < 2; c++) {
+            var d = bf.getChannelData(c);
+            for (var i = 0; i < n; i++)
+              d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.4);
+          }
+          var rev = ctx.createConvolver();
+          rev.buffer = bf;
+          var hp = ctx.createBiquadFilter();
+          hp.type = "highpass";
+          hp.frequency.value = 2000;
+          rg = ctx.createGain();
+          lp.connect(rev);
+          rev.connect(hp);
+          hp.connect(rg);
+          rg.connect(comp);
+          var hb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate),
+            hd = hb.getChannelData(0);
+          for (var j = 0; j < hd.length; j++) hd[j] = Math.random() * 2 - 1;
+          var hs = ctx.createBufferSource();
+          hs.buffer = hb;
+          hs.loop = true;
+          var hh = ctx.createBiquadFilter();
+          hh.type = "highpass";
+          hh.frequency.value = 3500;
+          hg = ctx.createGain();
+          hs.connect(hh);
+          hh.connect(hg);
+          hg.connect(comp);
+          hs.start();
+          comp.connect(vol);
+          vol.connect(ctx.destination);
+          fx();
+          arp = setInterval(function () {
+            if (!S.fx.rainbow) return;
+            var k = Object.keys(V);
+            if (!k.length) return;
+            var i = k[Math.floor(Math.random() * k.length)];
+            pluck(PADS[i][1] * (Math.random() < 0.35 ? 4 : 2));
+          }, 210);
+        }
+        function pluck(f) {
+          var t = ctx.currentTime,
+            g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.16, t + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.0005, t + 1.3);
+          g.connect(pre);
+          [
+            [1, 1],
+            [2.76, 0.3],
+            [5.4, 0.1],
+          ].forEach(function (p) {
+            var o = ctx.createOscillator(),
+              og = ctx.createGain();
+            o.frequency.value = f * p[0];
+            og.gain.value = p[1];
+            o.connect(og);
+            og.connect(g);
+            o.start(t);
+            o.stop(t + 1.4);
+          });
+        }
+        function fx() {
+          if (!ctx) return;
+          var t = ctx.currentTime,
+            F = S.fx,
+            f = 400 * Math.pow(2, S.tone * 5.3);
+          if (F.fluffy) f = Math.min(f, 330);
+          if (F.memory) f = Math.min(f, 2200);
+          lp.frequency.setTargetAtTime(f, t, 0.05);
+          vol.gain.setTargetAtTime(S.vol * 0.9, t, 0.05);
+          fb.gain.setTargetAtTime(F.letter ? 0.55 : 0, t, 0.05);
+          dw.gain.setTargetAtTime(F.letter ? 0.65 : 0, t, 0.05);
+          pg.gain.setTargetAtTime(F.letter ? 0.55 : 1, t, 0.1);
+          plg.gain.setTargetAtTime(F.letter ? 0.45 : 0, t, 0.1);
+          vb.frequency.setTargetAtTime(
+            F.gum ? 5.5 : F.memory ? 1.1 : 0.4,
+            t,
+            0.1,
+          );
+          vibG.gain.setTargetAtTime(F.gum ? 75 : F.memory ? 35 : 4, t, 0.1);
+          hg.gain.setTargetAtTime(F.memory ? 0.05 : 0, t, 0.1);
+          rg.gain.setTargetAtTime(F.glitter ? 1 : 0.14, t, 0.05);
+        }
+        function start(i) {
+          var T = TB[S.t],
+            t = ctx.currentTime,
+            f = PADS[i][1],
+            g = ctx.createGain(),
+            nodes = [];
+          g.gain.setValueAtTime(0, t);
+          g.gain.linearRampToValueAtTime(0.12 * (T.k || 1), t + T.a);
+          g.connect(pre);
+          var tg = ctx.createGain();
+          tg.gain.value = 1 - T.d / 2;
+          tg.connect(g);
+          var lf = ctx.createOscillator(),
+            lg = ctx.createGain();
+          lf.frequency.value = T.r;
+          lg.gain.value = T.d / 2;
+          lf.connect(lg);
+          lg.connect(tg.gain);
+          lf.start(t);
+          nodes.push(lf);
+          var cp = S.fx.ribbon ? [0, 16, -16] : [0];
+          cp.forEach(function (c) {
+            T.p.forEach(function (p) {
+              var o = ctx.createOscillator(),
+                og = ctx.createGain();
+              o.type = T.w;
+              o.frequency.value = f * p[0];
+              o.detune.value = c + Math.random() * 4 - 2;
+              vibG.connect(o.detune);
+              og.gain.value =
+                (p[1] / T.p.length / cp.length) * (cp.length > 1 ? 1.8 : 1);
+              o.connect(og);
+              og.connect(tg);
+              o.start(t);
+              nodes.push(o);
+            });
+          });
+          V[i] = { g: g, n: nodes };
+        }
+        function stop(i) {
+          var v = V[i];
+          if (!v) return;
+          var t = ctx.currentTime;
+          v.g.gain.cancelScheduledValues(t);
+          v.g.gain.setTargetAtTime(0, t, 0.12);
+          v.n.forEach(function (o) {
+            try {
+              o.stop(t + 1);
+            } catch (e) {}
+          });
+          delete V[i];
+        }
+        function tog(i) {
+          init();
+          if (!ctx) return;
+          var on = !V[i];
+          if (on) start(i);
+          else stop(i);
+          padEls[i].classList.toggle("on", on);
+          padEls[i].setAttribute("aria-pressed", on);
+        }
+        function rebuild() {
+          if (!ctx) return;
+          Object.keys(V).forEach(function (i) {
+            stop(i);
+            start(+i);
+          });
+        }
+
+        // controls
+        $("#timbres").addEventListener("click", function (e) {
+          var b = e.target.closest("[data-t]");
+          if (!b) return;
+          init();
+          S.t = b.dataset.t;
+          Array.prototype.forEach.call($("#timbres").children, function (c) {
+            var on = c === b;
+            c.classList.toggle("on", on);
+            c.setAttribute("aria-pressed", on);
+          });
+          rebuild();
+        });
+        $("#fxs").addEventListener("click", function (e) {
+          var b = e.target.closest("[data-f]");
+          if (!b) return;
+          init();
+          var k = b.dataset.f,
+            on = !S.fx[k];
+          S.fx[k] = on;
+          b.classList.toggle("on", on);
+          b.setAttribute("aria-pressed", on);
+          if (k === "glitter") $("#glit").classList.toggle("show", on);
+          if (k === "rainbow") $("#box").classList.toggle("rbow", on);
+          fx();
+          if (k === "ribbon") rebuild();
+        });
+        $("#erase").addEventListener("click", function () {
+          Object.keys(V).forEach(function (i) {
+            stop(i);
+            padEls[i].classList.remove("on");
+            padEls[i].setAttribute("aria-pressed", "false");
+          });
+        });
+        document.querySelectorAll(".knob").forEach(function (k) {
+          var key = k.dataset.k,
+            rot = k.querySelector(".rot"),
+            y0 = null,
+            v0 = 0;
+          function set(v) {
+            v = Math.max(0, Math.min(1, v));
+            S[key] = v;
+            rot.style.transform = "rotate(" + (-135 + v * 270) + "deg)";
+            k.setAttribute("aria-valuenow", Math.round(v * 100));
+            fx();
+          }
+          set(S[key]);
+          k.addEventListener("pointerdown", function (e) {
+            init();
+            k.setPointerCapture(e.pointerId);
+            y0 = e.clientY;
+            v0 = S[key];
+          });
+          k.addEventListener("pointermove", function (e) {
+            if (y0 !== null) set(v0 + (y0 - e.clientY) / 150);
+          });
+          k.addEventListener("pointerup", function () {
+            y0 = null;
+          });
+          k.addEventListener("keydown", function (e) {
+            if (e.key === "ArrowUp" || e.key === "ArrowRight")
+              set(S[key] + 0.05);
+            if (e.key === "ArrowDown" || e.key === "ArrowLeft")
+              set(S[key] - 0.05);
+          });
+        });
+        document.addEventListener("keydown", function (e) {
+          if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+          var i = KEYS.indexOf(e.key.toLowerCase());
+          if (i > -1 && e.key.length === 1) tog(i);
+        });
+
+        // music box
+        function heart(x, y, k, f) {
+          return (
+            '<path transform="translate(' +
+            x +
+            " " +
+            y +
+            ") scale(" +
+            k +
+            ')" d="M0 14C-14 4 -20 -4 -14 -10 -9 -14 -3 -11 0 -6 3 -11 9 -14 14 -10 20 -4 14 4 0 14Z" fill="' +
+            f +
+            '" stroke="#D77F9E" stroke-width="' +
+            2.5 / k +
+            '"/>'
+          );
+        }
+        function band(x0, x1, yt, y, w, f, st) {
+          var r = w / 2,
+            d = "M" + x0 + " " + yt + "H" + x1 + "V" + y;
+          for (var x = x1; x > x0 + 1; x -= w)
+            d += "a" + r + " " + r + " 0 0 1 " + -w + " 0";
+          return (
+            '<path d="' +
+            d +
+            'Z" fill="' +
+            f +
+            '" stroke="' +
+            st +
+            '" stroke-width="2.5" stroke-linejoin="round"/>'
+          );
+        }
+        function sp(x, y, k) {
+          return (
+            '<path transform="translate(' +
+            x +
+            " " +
+            y +
+            ") scale(" +
+            k +
+            ')" d="M0-9Q1-1 9 0Q1 1 0 9Q-1 1-9 0Q-1-1 0-9Z" fill="#F9D423" stroke="#E0A800" stroke-width="1.2"/>'
+          );
+        }
+        var PK = "#F9C3D6",
+          PD = "#D77F9E",
+          BL = "#BFD3F2",
+          BD = "#7E9AD0",
+          GD = "#F2C25B";
+        $("#RB").innerHTML = [
+          "#E8453C",
+          "#F58A2A",
+          "#F9D423",
+          "#4FA64B",
+          "#4F9BE8",
+          "#B58CE8",
+        ]
+          .map(function (c, i) {
+            var r = 196 - i * 13;
+            return (
+              '<path d="M' +
+              (200 - r) +
+              " 236A" +
+              r +
+              " " +
+              r +
+              " 0 0 1 " +
+              (200 + r) +
+              ' 236" fill="none" stroke="' +
+              c +
+              '" stroke-width="13"/>'
+            );
+          })
+          .join("");
+        $("#L1").innerHTML =
+          '<path d="M52 285V322C52 352 348 352 348 322V285Z" fill="#FFF1D3" stroke="#D9B26F" stroke-width="3"/>' +
+          band(60, 340, 314, 327, 17.5, BL, BD) +
+          '<ellipse cx="118" cy="349" rx="18" ry="10" fill="' +
+          GD +
+          '" stroke="#D9A23B" stroke-width="2.5"/><ellipse cx="282" cy="349" rx="18" ry="10" fill="' +
+          GD +
+          '" stroke="#D9A23B" stroke-width="2.5"/>' +
+          '<path d="M50 262V282C50 310 350 310 350 282V262Z" fill="#F7A9C4" stroke="' +
+          PD +
+          '" stroke-width="3"/><ellipse cx="200" cy="262" rx="150" ry="34" fill="' +
+          PK +
+          '" stroke="' +
+          PD +
+          '" stroke-width="3"/><ellipse cx="200" cy="262" rx="132" ry="27" fill="none" stroke="#F4A3C0" stroke-width="2.5" stroke-dasharray="7 5"/>' +
+          '<path d="M200 304C172 282 142 290 150 310C158 326 188 316 200 304ZM200 304C228 282 258 290 250 310C242 326 212 316 200 304Z" fill="#F8A5C2" stroke="' +
+          PD +
+          '" stroke-width="3"/><rect x="190" y="295" width="20" height="18" rx="7" fill="#F27DA6" stroke="' +
+          PD +
+          '" stroke-width="2.5"/>' +
+          heart(200, 326, 1, "#F9B4CB") +
+          sp(92, 300, 1) +
+          sp(308, 300, 1) +
+          sp(130, 334, 0.7) +
+          sp(270, 334, 0.7);
+        $("#L2").innerHTML =
+          '<g id="far"></g><path d="M172 150H228V268H172Z" fill="#F7B5CB" stroke="' +
+          PD +
+          '" stroke-width="3"/><path d="M186 256V196a14 14 0 0 1 28 0V256Z" fill="' +
+          BL +
+          '" stroke="' +
+          BD +
+          '" stroke-width="2.5"/>' +
+          sp(200, 224, 0.9) +
+          '<g id="near"></g>';
+        $("#L3").innerHTML =
+          '<path d="M72 130Q200 8 328 130Z" fill="' +
+          PK +
+          '" stroke="' +
+          PD +
+          '" stroke-width="3"/><path d="M200 70V128M200 70L150 128M200 70L250 128M200 70L110 128M200 70L290 128" stroke="#EE9DB9" stroke-width="2.5" fill="none"/>' +
+          band(74, 326, 122, 142, 21, "#FFF1D3", "#D9B26F") +
+          band(74, 326, 142, 154, 21, BL, BD) +
+          heart(120, 130, 0.7, "#F7A9C4") +
+          heart(280, 130, 0.7, "#F7A9C4") +
+          heart(200, 100, 1.7, "#F9B4CB") +
+          sp(148, 100, 1) +
+          sp(252, 100, 1) +
+          '<path d="M192 66C150 96 96 96 64 126L90 130C112 112 156 106 200 80Z" fill="#A9C4EE" stroke="#6F8FC9" stroke-width="2.5"/><path d="M208 66C250 96 304 96 336 126L310 130C288 112 244 106 200 80Z" fill="#A9C4EE" stroke="#6F8FC9" stroke-width="2.5"/>' +
+          '<path d="M200 56C168 22 120 36 146 62C166 74 190 66 200 56ZM200 56C232 22 280 36 254 62C234 74 210 66 200 56Z" fill="#A9C4EE" stroke="#6F8FC9" stroke-width="3"/><rect x="188" y="46" width="24" height="22" rx="8" fill="#8FB0E6" stroke="#6F8FC9" stroke-width="2.5"/>';
+        function horse(c, m) {
+          return (
+            '<g stroke="#8A5A6E" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M-22 -4C-40 -2 -40 16 -32 24" fill="none" stroke="' +
+            m +
+            '" stroke-width="7"/><path d="M-14 8L-26 24M-19 8L-20 28M13 8L24 22M9 8L12 28" fill="none" stroke="' +
+            c +
+            '" stroke-width="7"/><ellipse rx="25" ry="13" fill="' +
+            c +
+            '"/><path d="M12 -8L24 -26L34 -20L24 2Z" fill="' +
+            c +
+            '"/><ellipse cx="35" cy="-24" rx="11" ry="6.5" transform="rotate(28 35 -24)" fill="' +
+            c +
+            '"/><path d="M26 -30l2-9 6 7z" fill="' +
+            c +
+            '"/><path d="M14 -10C8 -24 16 -34 28 -31" fill="none" stroke="' +
+            m +
+            '" stroke-width="6"/><path d="M-8 -12H8V-4H-8Z" fill="#F7A9C4" stroke="' +
+            PD +
+            '"/><circle cx="38" cy="-25" r="1.8" fill="#5a3a4a" stroke="none"/></g>'
+          );
+        }
+        var far = $("#far"),
+          near = $("#near"),
+          NS = "http://www.w3.org/2000/svg";
+        var HS = [
+          ["#F8B6CC", GD],
+          ["#B7D0EE", "#F4A7C3"],
+          ["#E1D1F7", "#A98BE0"],
+          ["#FFF4E2", GD],
+        ].map(function (c) {
+          var g = document.createElementNS(NS, "g");
+          g.innerHTML =
+            '<line y1="150" stroke="' +
+            GD +
+            '" stroke-width="5" stroke-dasharray="6 3" stroke-linecap="round"/><g>' +
+            horse(c[0], c[1]) +
+            "</g>";
+          return { g: g, l: g.firstChild, b: g.lastChild };
+        });
+        var ang = 0.6,
+          spd = 0,
+          last = performance.now();
+        function loop(now) {
+          requestAnimationFrame(loop);
+          var dt = Math.min(0.05, (now - last) / 1000);
+          last = now;
+          var tgt = Object.keys(V).length ? 1.2 : 0;
+          spd += (tgt - spd) * Math.min(1, dt * 2);
+          ang += spd * dt;
+          HS.forEach(function (h, k) {
+            var th = ang + (k * Math.PI) / 2,
+              sn = Math.sin(th),
+              hx = 200 + 122 * Math.cos(th),
+              hy = 262 + 26 * sn,
+              sc = 0.56 + (0.1 * (sn + 1)) / 2,
+              bob = Math.sin(ang * 3 + k * 1.7) * 5 * Math.min(1, spd),
+              p = sn > 0 ? near : far;
+            if (h.g.parentNode !== p) p.appendChild(h.g);
+            h.l.setAttribute("x1", hx);
+            h.l.setAttribute("x2", hx);
+            h.l.setAttribute("y2", hy);
+            h.b.setAttribute(
+              "transform",
+              "translate(" +
+                hx.toFixed(1) +
+                " " +
+                (hy - 66 + bob).toFixed(1) +
+                ") scale(" +
+                ((sn > 0 ? -1 : 1) * sc).toFixed(3) +
+                " " +
+                sc.toFixed(3) +
+                ")",
+            );
+          });
+        }
+        requestAnimationFrame(loop);
+      })();
+    </script>
+  </body>
+</html>
